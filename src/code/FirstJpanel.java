@@ -1,5 +1,8 @@
 package code;
 
+import code.replay.ReplayEngine;
+import code.replay.ReplayPanel;
+
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
@@ -18,6 +21,7 @@ public class FirstJpanel extends Jpanel {
     Boolean tableflag = false;      //排行榜显示标志位
     static Boolean jpanelSwitch = false;      //面板切换标志位，true代表对战面板，false代表首页面板
     static Boolean musicSwitch = false;     //音乐切换标志位，是否切换为开始背景音乐，false代表不需要，true代表需要
+    static Boolean replaySwitch = false;     //回放面板切换标志位
     int tableDate[] = new int[3];       //存储排行榜数据
     String dateRow = null;        //读取排行榜每行数据
 
@@ -28,18 +32,24 @@ public class FirstJpanel extends Jpanel {
     BufferedImage title;        //创建标题变量
     BufferedImage table;        //创建排行榜变量
     Jpanel jpanel = null;       //创建面板变量
+    ReplayPanel replayPanel = null;     //创建回放面板变量
 
     Button startButton = new Button(100, 420, 182, 52, "startbutton.png", "startbuttondown.png");        //创建对弈按钮实例对象
     Button tableButton = new Button(100, 500, 182, 52, "tablebutton.png", "tablebuttondown.png");     //创建排行榜按钮实例对象
     Button backButton = new Button(100, 500, 182, 52, "backbutton.png", "backbuttondown.png");        //创建返回按钮实例对象
+    JButton replayButton = new JButton("对局回放");
 
     public FirstJpanel() {
 
         //设置布局，并添加按钮
         setLayout(null);
 
+        replayButton.setBounds(100, 580, 182, 52);
+        replayButton.setFont(new Font("楷体", Font.BOLD, 24));
+
         add(startButton);
         add(tableButton);
+        add(replayButton);
         backButton.setVisible(false);       //返回按钮隐藏
         add(backButton);
 
@@ -129,6 +139,37 @@ public class FirstJpanel extends Jpanel {
                 repaint();      //重绘
             }
         });
+
+        replayButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                Sound.buttonDown();
+                if (jpanel != null && jpanel.getReplayEngine().getTotalSteps() > 1) {
+                    switchToReplay(jpanel.getReplayEngine());
+                } else {
+                    try {
+                        switchToReplay(new ReplayEngine());
+                    } catch (Exception ex) {
+                        JOptionPane.showMessageDialog(null, "暂无可回放对局", "提示", JOptionPane.INFORMATION_MESSAGE);
+                    }
+                }
+            }
+        });
+    }
+
+    public void switchToReplay(ReplayEngine engine) {
+        if (jpanel != null) {
+            jpanel.setVisible(false);
+        }
+        if (replayPanel != null) {
+            remove(replayPanel);
+        }
+        replayPanel = new ReplayPanel(engine);
+        replayPanel.setVisible(true);
+        replaySwitch = true;
+        jpanelSwitch = false;
+        add(replayPanel);
+        repaint();
     }
 
     //面板切换
@@ -143,11 +184,17 @@ public class FirstJpanel extends Jpanel {
         remove(tableButton);
         remove(backButton);
         remove(startButton);
+        remove(replayButton);
+
+        if (replayPanel != null) {
+            replayPanel.setVisible(false);
+        }
 
         //面板切换
         jpanel = new Jpanel();      //创建面板实例对象
         jpanel.setVisible(true);
         jpanelSwitch = true;
+        replaySwitch = false;
         add(jpanel);
         jpanel.repaint();
     }
@@ -156,7 +203,7 @@ public class FirstJpanel extends Jpanel {
     public void paint(Graphics g) {
 
         //当显示首页面板时，才绘制
-        if (!jpanelSwitch) {
+        if (!jpanelSwitch && !replaySwitch) {
 
             //绘制背景(图片，x坐标，y坐标，全部填充）
             g.drawImage(backGround, 0, 0, null);       //绘制背景
@@ -182,9 +229,11 @@ public class FirstJpanel extends Jpanel {
             //按钮
             add(startButton);
             add(tableButton);
+            add(replayButton);
             add(backButton);
             startButton.requestFocus();
             tableButton.requestFocus();
+            replayButton.requestFocus();
             backButton.requestFocus();
         }
 

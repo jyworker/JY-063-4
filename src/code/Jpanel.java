@@ -1,5 +1,8 @@
 package code;
 
+import code.replay.GameState;
+import code.replay.ReplayEngine;
+
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
@@ -31,6 +34,10 @@ public class Jpanel extends JPanel implements MouseListener {
     String steps = null;        //创建步数
     Button backButton = new Button(400, 580, 182, 52, "backbutton.png", "backbuttondown.png");        //创建返回按钮实例对象
     Button cancelButton = new Button(100, 580, 182, 52, "cancelbutton.png", "cancelbuttondown.png");      //创建悔棋按钮实例对象
+
+    //回放引擎
+    ReplayEngine replayEngine = new ReplayEngine();
+    int lastRecordedStep = -1;
 
     public Jpanel() {
 
@@ -64,6 +71,8 @@ public class Jpanel extends JPanel implements MouseListener {
                     chess.downChesser =  !chess.downChesser;      //若悔棋，则改变下棋方
                     chess.removeSelected(chessMap);     //清空选中
                     chess.step--;       //步数减一
+                    replayEngine.removeLastState();
+                    lastRecordedStep = chess.step;
                 }
                 repaint();
                 Sound.buttonDown();     //按钮音效
@@ -79,6 +88,30 @@ public class Jpanel extends JPanel implements MouseListener {
                 FirstJpanel.musicSwitch = true;     //切换音乐
             }
         });
+
+        recordInitialState();
+    }
+
+    private void recordInitialState() {
+        replayEngine.recordState(chessMap, chess.downChesser, chess.whiteEat, chess.blackEat,
+                                 -1, -1, -1, -1);
+        lastRecordedStep = chess.step;
+    }
+
+    private void recordCurrentMove() {
+        if (chess.step != lastRecordedStep) {
+            int fromR = BackChess.lastChess[2];
+            int fromC = BackChess.lastChess[3];
+            int toR = BackChess.lastChess[0];
+            int toC = BackChess.lastChess[1];
+            replayEngine.recordState(chessMap, chess.downChesser, chess.whiteEat, chess.blackEat,
+                                     fromR, fromC, toR, toC);
+            lastRecordedStep = chess.step;
+        }
+    }
+
+    public ReplayEngine getReplayEngine() {
+        return replayEngine;
     }
 int count = 0;
 
@@ -156,6 +189,7 @@ int count = 0;
 
         //人机下棋
         if(computer && chess.downChesser){
+            int[][] boardBefore = GameState.deepCopyBoard(chessMap);
             Computer.xx = 0;
             Computer.yy = 0;
             System.out.println("开始调用人机吃子预判");
@@ -170,6 +204,16 @@ int count = 0;
             chess.eatChess(chessMap);       //判断吃子
 //            System.out.println("开始更改下棋方");
                 chess.downChesser = false;
+
+            int[] moveCoords = ReplayEngine.findMove(boardBefore, chessMap);
+            BackChess.lastChess[0] = moveCoords[2];
+            BackChess.lastChess[1] = moveCoords[3];
+            BackChess.lastChess[2] = moveCoords[0];
+            BackChess.lastChess[3] = moveCoords[1];
+            BackChess.backFlag = true;
+            chess.step++;
+            recordCurrentMove();
+
 //            System.out.println("开始重绘");
             repaint();      //棋子移动后，重新绘制
         }
@@ -206,6 +250,7 @@ int count = 0;
             chess.reBeforeClick();        //更新上一次点击的位置
             chess.reNowClick(clickrow, clickcol, chessMap);       //更新本次点击的位置
             chess.chessMove(chessMap);    //判断棋子是否需要移动
+            recordCurrentMove();
             repaint();      //棋子移动后，重新绘制
         }
     }
